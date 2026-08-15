@@ -1,19 +1,27 @@
-import axios from "axios";
+const baseURL = process.env.NEXT_PUBLIC_API_URL || "";
 
-const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "",
-  headers: { "Content-Type": "application/json" },
-  withCredentials: true,
-});
+const api = {
+  get: (url: string, config?: RequestInit) =>
+    fetch(`${baseURL}${url}`, { method: "GET", ...config }),
 
-api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      window.location.href = "/auth/login";
-    }
-    return Promise.reject(error);
-  }
-);
+  post: (url: string, data?: any, config?: RequestInit) =>
+    fetch(`${baseURL}${url}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...config?.headers },
+      body: JSON.stringify(data),
+      ...config,
+    }),
+
+  put: (url: string, data?: any, config?: RequestInit) =>
+    fetch(`${baseURL}${url}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...config?.headers },
+      body: JSON.stringify(data),
+      ...config,
+    }),
+
+  delete: (url: string, config?: RequestInit) =>
+    fetch(`${baseURL}${url}`, { method: "DELETE", ...config }),
+};
 
 export default api;
