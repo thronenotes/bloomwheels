@@ -1,0 +1,533 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CLIENT
+  PRO
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  PENDING
+  SUSPENDED
+  BANNED
+}
+
+enum KycStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  NOT_SUBMITTED
+}
+
+enum VehicleCategory {
+  CAR
+  BOAT
+  AIRCRAFT
+  HELICOPTER
+  YACHT
+  RV
+  MOTORCYCLE
+  SPECIALTY
+}
+
+enum VehicleSubType {
+  LUXURY_SEDAN
+  SPORTS_CAR
+  SUV
+  CONVERTIBLE
+  COUPE
+  SUPERCAR
+  HYPERCAR
+  LIMOUSINE
+  ELECTRIC_CAR
+  CLASSIC_CAR
+  SPEEDBOAT
+  YACHT
+  CATAMARAN
+  SAILBOAT
+  MOTOR_YACHT
+  SUPER_YACHT
+  FISHING_BOAT
+  PONTOON
+  PRIVATE_JET
+  HELICOPTER
+  TURBOPROP
+  LIGHT_JET
+  MIDSIZE_JET
+  HEAVY_JET
+  ULTRA_LONG_RANGE
+  LUXURY_RV
+  MOTORHOME
+  CAMPER_VAN
+  PARTY_BUS
+  EXOTIC_SPECIALTY
+}
+
+enum TransmissionType {
+  AUTOMATIC
+  MANUAL
+  SEMI_AUTOMATIC
+  DUAL_CLUTCH
+  NOT_APPLICABLE
+}
+
+enum FuelType {
+  GASOLINE
+  DIESEL
+  ELECTRIC
+  HYBRID
+  PLUGIN_HYBRID
+  JET_FUEL
+  NOT_APPLICABLE
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  ACTIVE
+  EXTENDED
+  COMPLETED
+  CANCELLED_BY_CLIENT
+  CANCELLED_BY_PRO
+  NO_SHOW
+  DISPUTED
+  REFUNDED
+  ENGINE_KILLED
+  OVERDUE
+}
+
+enum PaymentStatus {
+  PENDING
+  HELD
+  CAPTURED
+  REFUNDED
+  PARTIALLY_REFUNDED
+  FAILED
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  BOOKING_PAYMENT
+  BOOKING_REFUND
+  SECURITY_DEPOSIT_HOLD
+  SECURITY_DEPOSIT_RELEASE
+  SECURITY_DEPOSIT_CHARGE
+  PLATFORM_FEE
+  PRO_EARNINGS
+  PRO_PAYOUT
+  LATE_FEE
+  EXTENSION_FEE
+  DISPUTE_REFUND
+  BONUS
+  PENALTY
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ServiceType {
+  SELF_DRIVE
+  CHAUFFEUR
+  CAPTAIN
+  PILOT
+  CREWED
+}
+
+enum RatingCategory {
+  CLEANLINESS
+  COMMUNICATION
+  PUNCTUALITY
+  VEHICLE_CONDITION
+  VALUE
+  OVERALL
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  AWAITING_RESPONSE
+  RESOLVED
+  CLOSED
+  ESCALATED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum NotificationType {
+  BOOKING_CONFIRMED
+  BOOKING_CANCELLED
+  BOOKING_REMINDER
+  PAYMENT_RECEIVED
+  PAYMENT_FAILED
+  ENGINE_KILL_WARNING
+  ENGINE_KILLED
+  RATING_REQUEST
+  MESSAGE_RECEIVED
+  DISPUTE_UPDATE
+  WALLET_DEPOSIT
+  WALLET_WITHDRAWAL
+  KYC_STATUS
+  SYSTEM
+}
+
+enum EngineKillStatus {
+  SCHEDULED
+  EXECUTED
+  CANCELLED
+  FAILED
+}
+
+model User {
+  id            String     @id @default(cuid())
+  email         String     @unique
+  password      String
+  firstName     String
+  lastName      String
+  phone         String?
+  avatar        String?
+  role          UserRole   @default(CLIENT)
+  status        UserStatus @default(PENDING)
+  kycStatus     KycStatus  @default(NOT_SUBMITTED)
+  kycDocuments  String[]
+  emailVerified Boolean    @default(false)
+  phoneVerified Boolean    @default(false)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  wallet        Wallet?
+  vehicles      Vehicle[]    @relation("ProVehicles")
+  bookings      Booking[]    @relation("ClientBookings")
+  proBookings   Booking[]    @relation("ProBookings")
+  ratingsGiven  Rating[]     @relation("RaterRatings")
+  ratingsReceived Rating[]   @relation("RatedRatings")
+  tickets       SupportTicket[] @relation("ClientTickets")
+  proTickets    SupportTicket[] @relation("ProTickets")
+  messages      Message[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+  earnings      Earning[]
+  payouts       Payout[]
+  iotControls   IoTControl[]
+
+  @@map("users")
+}
+
+model Wallet {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balance   Decimal  @default(0) @db.Decimal(12, 2)
+  frozen    Decimal  @default(0) @db.Decimal(12, 2)
+  currency  String   @default("USD")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transactions Transaction[]
+
+  @@map("wallets")
+}
+
+model Vehicle {
+  id              String          @id @default(cuid())
+  proId           String
+  pro             User            @relation("ProVehicles", fields: [proId], references: [id])
+  category        VehicleCategory
+  subType         VehicleSubType
+  name            String
+  make            String
+  model           String
+  year            Int
+  color           String?
+  description     String?         @db.Text
+  images          String[]
+  seats           Int?
+  cabins          Int?
+  berths          Int?
+  length          Decimal?        @db.Decimal(8, 2)
+  beam            Decimal?        @db.Decimal(8, 2)
+  draft           Decimal?        @db.Decimal(8, 2)
+  maxSpeed        Int?
+  cruisingSpeed   Int?
+  range           Int?
+  altitude        Int?
+  doors           Int?
+  transmission    TransmissionType @default(AUTOMATIC)
+  fuelType        FuelType        @default(GASOLINE)
+  fuelCapacity    Decimal?        @db.Decimal(8, 2)
+  horsepower      Int?
+  engineCount     Int             @default(1)
+  features        String[]
+  basePrice       Decimal         @db.Decimal(12, 2)
+  weekendPrice    Decimal?        @db.Decimal(12, 2)
+  hourlyPrice     Decimal?        @db.Decimal(12, 2)
+  weeklyDiscount  Int             @default(0)
+  monthlyDiscount Int             @default(0)
+  securityDeposit Decimal         @default(0) @db.Decimal(12, 2)
+  mileageLimit    Int?
+  excessMileageFee Decimal?       @db.Decimal(8, 2)
+  minRentalHours  Int             @default(24)
+  maxRentalDays   Int             @default(30)
+  driverAvailable Boolean         @default(false)
+  driverPrice     Decimal?        @db.Decimal(12, 2)
+  captainAvailable Boolean        @default(false)
+  captainPrice    Decimal?        @db.Decimal(12, 2)
+  pilotAvailable  Boolean         @default(false)
+  pilotPrice      Decimal?        @db.Decimal(12, 2)
+  crewAvailable   Boolean         @default(false)
+  crewPrice       Decimal?        @db.Decimal(12, 2)
+  pickupLocation  Json
+  dropoffLocation Json?
+  isAvailable     Boolean         @default(true)
+  isApproved      Boolean         @default(false)
+  isFeatured      Boolean         @default(false)
+  customTerms     String?         @db.Text
+  iotDeviceId     String?
+  iotEnabled      Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  bookings    Booking[]
+  ratings     Rating[]
+  iotControls IoTControl[]
+
+  @@map("vehicles")
+}
+
+model Booking {
+  id              String        @id @default(cuid())
+  bookingNumber   String        @unique
+  clientId        String
+  client          User          @relation("ClientBookings", fields: [clientId], references: [id])
+  proId           String
+  pro             User          @relation("ProBookings", fields: [proId], references: [id])
+  vehicleId       String
+  vehicle         Vehicle       @relation(fields: [vehicleId], references: [id])
+  serviceType     ServiceType   @default(SELF_DRIVE)
+  status          BookingStatus @default(PENDING)
+  startDate       DateTime
+  endDate         DateTime
+  originalEndDate DateTime?
+  extendedAt      DateTime?
+  extensionDays   Int           @default(0)
+  extensionFee    Decimal?      @db.Decimal(12, 2)
+  basePrice       Decimal       @db.Decimal(12, 2)
+  driverFee       Decimal?      @db.Decimal(12, 2)
+  captainFee      Decimal?      @db.Decimal(12, 2)
+  pilotFee        Decimal?      @db.Decimal(12, 2)
+  crewFee         Decimal?      @db.Decimal(12, 2)
+  discount        Decimal       @default(0) @db.Decimal(12, 2)
+  subtotal        Decimal       @db.Decimal(12, 2)
+  securityDeposit Decimal       @db.Decimal(12, 2)
+  platformFee     Decimal       @db.Decimal(12, 2)
+  totalAmount     Decimal       @db.Decimal(12, 2)
+  lateFee         Decimal?      @db.Decimal(12, 2)
+  damageFee       Decimal?      @db.Decimal(12, 2)
+  refundAmount    Decimal?      @db.Decimal(12, 2)
+  paymentStatus   PaymentStatus @default(PENDING)
+  pickupNotes     String?
+  returnNotes     String?
+  returnPhotos    String[]
+  termsAccepted   Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  rating        Rating?       @relation("BookingRating")
+  transactions  Transaction[]
+  iotControls   IoTControl[]
+  dispute       Dispute?
+
+  @@map("bookings")
+}
+
+model Transaction {
+  id              String            @id @default(cuid())
+  walletId        String
+  wallet          Wallet            @relation(fields: [walletId], references: [id])
+  type            TransactionType
+  amount          Decimal           @db.Decimal(12, 2)
+  balanceAfter    Decimal           @db.Decimal(12, 2)
+  bookingId       String?
+  booking         Booking?          @relation(fields: [bookingId], references: [id])
+  description     String
+  status          TransactionStatus @default(PENDING)
+  stripePaymentId String?
+  metadata        Json?
+  createdAt       DateTime          @default(now())
+
+  @@map("transactions")
+}
+
+model Rating {
+  id            String   @id @default(cuid())
+  bookingId     String   @unique
+  booking       Booking  @relation("BookingRating", fields: [bookingId], references: [id])
+  raterId       String
+  rater         User     @relation("RaterRatings", fields: [raterId], references: [id])
+  ratedId       String
+  rated         User     @relation("RatedRatings", fields: [ratedId], references: [id])
+  vehicleId     String
+  vehicle       Vehicle  @relation(fields: [vehicleId], references: [id])
+  cleanliness   Int      @default(5)
+  communication Int      @default(5)
+  punctuality   Int      @default(5)
+  condition     Int      @default(5)
+  value         Int      @default(5)
+  overall       Int      @default(5)
+  review        String?  @db.Text
+  isPublic      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  @@map("ratings")
+}
+
+model SupportTicket {
+  id           String         @id @default(cuid())
+  ticketNumber String         @unique
+  clientId     String
+  client       User           @relation("ClientTickets", fields: [clientId], references: [id])
+  proId        String?
+  pro          User?          @relation("ProTickets", fields: [proId], references: [id])
+  bookingId    String?
+  type         String
+  subject      String
+  description  String         @db.Text
+  status       TicketStatus   @default(OPEN)
+  priority     TicketPriority @default(MEDIUM)
+  evidence     String[]
+  resolution   String?        @db.Text
+  resolvedAt   DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  messages Message[]
+
+  @@map("support_tickets")
+}
+
+model Message {
+  id          String        @id @default(cuid())
+  ticketId    String
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id])
+  senderId    String
+  sender      User          @relation(fields: [senderId], references: [id])
+  content     String        @db.Text
+  attachments String[]
+  isRead      Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+
+  @@map("messages")
+}
+
+model Dispute {
+  id           String   @id @default(cuid())
+  bookingId    String   @unique
+  booking      Booking  @relation(fields: [bookingId], references: [id])
+  raisedBy     String
+  reason       String
+  description  String   @db.Text
+  evidence     String[]
+  resolution   String?  @db.Text
+  refundAmount Decimal? @db.Decimal(12, 2)
+  status       String   @default("OPEN")
+  createdAt    DateTime @default(now())
+  resolvedAt   DateTime?
+
+  @@map("disputes")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  message   String
+  data      Json?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@map("notifications")
+}
+
+model IoTControl {
+  id               String           @id @default(cuid())
+  vehicleId        String
+  vehicle          Vehicle          @relation(fields: [vehicleId], references: [id])
+  bookingId        String?
+  booking          Booking?         @relation(fields: [bookingId], references: [id])
+  executedBy       String
+  user             User             @relation(fields: [executedBy], references: [id])
+  action           String
+  status           EngineKillStatus @default(SCHEDULED)
+  scheduledAt      DateTime?
+  executedAt       DateTime?
+  countdownMinutes Int?
+  reason           String?
+  deviceResponse   Json?
+  createdAt        DateTime         @default(now())
+
+  @@map("iot_controls")
+}
+
+model Earning {
+  id          String   @id @default(cuid())
+  proId       String
+  pro         User     @relation(fields: [proId], references: [id])
+  bookingId   String
+  amount      Decimal  @db.Decimal(12, 2)
+  platformFee Decimal  @db.Decimal(12, 2)
+  netAmount   Decimal  @db.Decimal(12, 2)
+  status      String   @default("PENDING")
+  createdAt   DateTime @default(now())
+  paidAt      DateTime?
+
+  @@map("earnings")
+}
+
+model Payout {
+  id          String   @id @default(cuid())
+  proId       String
+  pro         User     @relation(fields: [proId], references: [id])
+  amount      Decimal  @db.Decimal(12, 2)
+  method      String
+  accountInfo Json
+  status      String   @default("PENDING")
+  processedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  @@map("payouts")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String
+  entityId  String?
+  oldData   Json?
+  newData   Json?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@map("audit_logs")
+}
