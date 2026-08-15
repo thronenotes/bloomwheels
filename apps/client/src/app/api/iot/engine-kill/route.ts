@@ -92,15 +92,17 @@ export async function PUT(request: NextRequest) {
     });
 
     // Create notification for client
-    await prisma.notification.create({
-      data: {
-        userId: control.booking.clientId,
-        type: "ENGINE_KILLED",
-        title: "Engine Disabled",
-        message: `The engine of your ${control.vehicle.name} has been disabled due to expired rental period.`,
-        data: { bookingId: control.booking.id },
-      },
-    });
+   // After the engine kill logic, only create notification if booking exists
+if (control.booking) {
+  await prisma.notification.create({
+    data: {
+      userId: control.booking.clientId,
+      type: "ENGINE_KILLED",
+      title: "Engine Disabled",
+      message: `The engine of your ${control.vehicle.name} has been disabled due to expired rental period.`,
+    },
+  });
+}
 
     // In production: Send actual kill command to vehicle
     // await mqttClient.publish(`vehicle/${control.vehicle.iotDeviceId}/command`, { action: "kill_engine" });
