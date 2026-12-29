@@ -3,76 +3,75 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { 
-  Search, Calendar, MapPin, ChevronRight, Star, Shield, Clock, 
-  Award, ArrowRight, Car, Ship, Plane, Sailboat, Bus, Bike, 
-  Anchor, Gauge, Wind, Waves, Zap, Gem, Crown
+import {
+  Search, Calendar, MapPin, ChevronRight, Star, Shield, Clock,
+  ArrowRight, Car, Ship, Plane, Bus, Bike, Anchor, Gauge, Wind, Gem, Crown,
 } from "lucide-react";
 
 const categories = [
-  { 
-    id: "CAR", 
-    label: "Luxury Cars", 
-    icon: Car, 
+  {
+    id: "CAR",
+    label: "Luxury Cars",
+    icon: Car,
     count: 1200,
     subTypes: ["Supercars", "Sedans", "SUVs", "Convertibles", "Classics"],
-    image: "https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=800"
+    image: "https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=800",
   },
-  { 
-    id: "BOAT", 
-    label: "Yachts & Boats", 
-    icon: Ship, 
+  {
+    id: "BOAT",
+    label: "Yachts & Boats",
+    icon: Ship,
     count: 340,
     subTypes: ["Speedboats", "Yachts", "Catamarans", "Sailboats", "Fishing"],
-    image: "https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?w=800"
+    image: "https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?w=800",
   },
-  { 
-    id: "AIRCRAFT", 
-    label: "Private Jets", 
-    icon: Plane, 
+  {
+    id: "AIRCRAFT",
+    label: "Private Jets",
+    icon: Plane,
     count: 89,
     subTypes: ["Light Jets", "Midsize", "Heavy Jets", "Ultra Long Range", "Turboprops"],
-    image: "https://images.unsplash.com/photo-1540962351504-03099e0a754b?w=800"
+    image: "https://images.unsplash.com/photo-1540962351504-03099e0a754b?w=800",
   },
-  { 
-    id: "HELICOPTER", 
-    label: "Helicopters", 
-    icon: Wind, 
+  {
+    id: "HELICOPTER",
+    label: "Helicopters",
+    icon: Wind,
     count: 45,
     subTypes: ["Executive", "Tours", "Medical", "Charter"],
-    image: "https://images.unsplash.com/photo-1540962351504-03099e0a754b?w=800"
+    image: "https://images.unsplash.com/photo-1540962351504-03099e0a754b?w=800",
   },
-  { 
-    id: "YACHT", 
-    label: "Super Yachts", 
-    icon: Anchor, 
+  {
+    id: "YACHT",
+    label: "Super Yachts",
+    icon: Anchor,
     count: 78,
     subTypes: ["Motor Yachts", "Sailing Yachts", "Explorer", "Classic"],
-    image: "https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?w=800"
+    image: "https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?w=800",
   },
-  { 
-    id: "RV", 
-    label: "Luxury RVs", 
-    icon: Bus, 
+  {
+    id: "RV",
+    label: "Luxury RVs",
+    icon: Bus,
     count: 156,
     subTypes: ["Motorhomes", "Camper Vans", "Party Buses", "Tour Buses"],
-    image: "https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?w=800"
+    image: "https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?w=800",
   },
-  { 
-    id: "MOTORCYCLE", 
-    label: "Motorcycles", 
-    icon: Bike, 
+  {
+    id: "MOTORCYCLE",
+    label: "Motorcycles",
+    icon: Bike,
     count: 230,
     subTypes: ["Sport Bikes", "Cruisers", "Touring", "Electric"],
-    image: "https://images.unsplash.com/photo-1558618666-fcd25c85f82e?w=800"
+    image: "https://images.unsplash.com/photo-1558618666-fcd25c85f82e?w=800",
   },
-  { 
-    id: "SPECIALTY", 
-    label: "Specialty", 
-    icon: Gem, 
+  {
+    id: "SPECIALTY",
+    label: "Specialty",
+    icon: Gem,
     count: 67,
     subTypes: ["Exotic", "Vintage", "Armored", "Amphibious", "Custom"],
-    image: "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=800"
+    image: "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=800",
   },
 ];
 
@@ -96,7 +95,6 @@ const stats = [
 
 export default function HomePage() {
   const [searchLocation, setSearchLocation] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("");
 
   return (
     <div className="min-h-screen">
@@ -129,19 +127,19 @@ export default function HomePage() {
               <div className="flex flex-col md:flex-row gap-3">
                 <div className="flex-1 flex items-center gap-3 px-4 py-3 bg-[#1a1a1a] rounded-xl border border-[#2a2a2a]">
                   <MapPin className="w-5 h-5 text-[#d4af37] shrink-0" />
-                  <input 
-                    type="text" 
-                    placeholder="Where are you going?" 
-                    value={searchLocation} 
+                  <input
+                    type="text"
+                    placeholder="Where are you going?"
+                    value={searchLocation}
                     onChange={(e) => setSearchLocation(e.target.value)}
-                    className="w-full bg-transparent text-white placeholder-[#666] outline-none text-sm" 
+                    className="w-full bg-transparent text-white placeholder-[#666] outline-none text-sm"
                   />
                 </div>
                 <div className="flex items-center gap-3 px-4 py-3 bg-[#1a1a1a] rounded-xl border border-[#2a2a2a]">
                   <Calendar className="w-5 h-5 text-[#d4af37] shrink-0" />
                   <span className="text-sm text-[#a0a0a0]">Pick dates</span>
                 </div>
-                <Link 
+                <Link
                   href={`/vehicles?location=${encodeURIComponent(searchLocation)}`}
                   className="flex items-center justify-center gap-2 px-8 py-3 bg-[#d4af37] text-[#0a0a0a] font-semibold rounded-xl hover:bg-[#f4e4ba] transition-colors"
                 >
@@ -152,16 +150,16 @@ export default function HomePage() {
           </motion.div>
 
           {/* Quick Category Pills */}
-          <motion.div 
-            initial={{ opacity: 0 }} 
-            animate={{ opacity: 1 }} 
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
             transition={{ delay: 0.6 }}
             className="flex flex-wrap justify-center gap-2 mt-6"
           >
             {categories.slice(0, 5).map((cat) => {
               const Icon = cat.icon;
               return (
-                <Link 
+                <Link
                   key={cat.id}
                   href={`/vehicles?category=${cat.id}`}
                   className="flex items-center gap-2 px-4 py-2 rounded-full glass text-sm text-[#a0a0a0] hover:text-[#d4af37] hover:border-[#d4af37]/30 transition-all"
@@ -190,11 +188,11 @@ export default function HomePage() {
             {categories.map((cat, i) => {
               const Icon = cat.icon;
               return (
-                <motion.div 
-                  key={cat.id} 
-                  initial={{ opacity: 0, y: 20 }} 
-                  whileInView={{ opacity: 1, y: 0 }} 
-                  transition={{ delay: i * 0.1 }} 
+                <motion.div
+                  key={cat.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.1 }}
                   viewport={{ once: true }}
                   className="relative group rounded-2xl overflow-hidden aspect-[4/5] bg-gradient-to-b from-[#1a1a2e] to-[#0a0a0a] border border-[#2a2a2a] hover:border-[#d4af37]/30 transition-all cursor-pointer"
                 >
@@ -292,10 +290,13 @@ export default function HomePage() {
         <div className="max-w-4xl mx-auto text-center">
           <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
             <h2 className="text-3xl md:text-5xl font-bold text-white mb-6">Ready to Experience <span className="text-gold-gradient">Luxury?</span></h2>
-            <p className="text-[#a0a0a0] mb-8 max-w-xl mx-auto">Join thousands of discerning clients who trust Bloomwheels for their luxury transportation needs.</p>
+            <p className="text-[#a0a0a0] mb-8 max-w-xl mx-auto">Join as a client to book vehicles, or become a Pro Host to list your fleet and earn.</p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link href="/auth/register" className="px-8 py-4 bg-[#d4af37] text-[#0a0a0a] font-bold rounded-xl hover:bg-[#f4e4ba] transition-colors">
-                Get Started
+              <Link href="/auth/register?role=CLIENT" className="px-8 py-4 bg-[#d4af37] text-[#0a0a0a] font-bold rounded-xl hover:bg-[#f4e4ba] transition-colors">
+                Join as Client
+              </Link>
+              <Link href="/auth/register?role=PRO" className="px-8 py-4 bg-[#1a1a1a] border border-[#d4af37]/50 text-[#d4af37] font-bold rounded-xl hover:bg-[#d4af37]/10 transition-colors">
+                Become a Pro Host
               </Link>
               <Link href="/vehicles" className="px-8 py-4 border border-[#2a2a2a] text-white font-bold rounded-xl hover:bg-white/5 transition-colors">
                 Browse Vehicles
@@ -319,7 +320,7 @@ function VehicleCard({ vehicle }: { vehicle: any }) {
     MOTORCYCLE: Bike,
     SPECIALTY: Gem,
   };
-  
+
   const CategoryIcon = categoryIcons[vehicle.category] || Car;
 
   return (

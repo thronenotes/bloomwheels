@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 
-export default function LoginPage() {
+function LoginForm() {
+  const searchParams = useSearchParams();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -12,6 +14,13 @@ export default function LoginPage() {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const verified = searchParams.get('verified');
+    if (verified === '1') toast.success('Email verified! You can sign in now.');
+    else if (verified === 'expired') toast.error('Verification link expired. Please register or request a new one.');
+    else if (verified === 'invalid' || verified === 'missing') toast.error('Invalid verification link.');
+  }, [searchParams]);
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
@@ -29,16 +38,27 @@ export default function LoginPage() {
 
     setIsLoading(true);
     try {
-      // Replace with your actual API endpoint
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          email: formData.email.trim(),
+          password: formData.password,
+          rememberMe: formData.rememberMe,
+        }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Login failed');
+      if (!res.ok) throw new Error(data.error || data.message || 'Login failed');
+
       toast.success('Welcome back!');
-      window.location.href = '/dashboard';
+      const role = data.user?.role;
+      if (role === 'PRO') {
+        window.location.href = process.env.NEXT_PUBLIC_PRO_URL || 'https://pro.bloomwheels.com';
+      } else if (role === 'ADMIN') {
+        window.location.href = process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.bloomwheels.com';
+      } else {
+        window.location.href = '/dashboard';
+      }
     } catch (err: any) {
       toast.error(err.message || 'Something went wrong');
     } finally {
@@ -47,11 +67,11 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a] px-4">
+    <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a] px-4 pt-20">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-white mb-2">Welcome Back</h1>
-          <p className="text-[#a0a0a0]">Sign in to your BloomWheelz account</p>
+          <p className="text-[#a0a0a0]">Sign in to your BloomWheels account</p>
         </div>
 
         <div className="bg-[#111111] border border-[#2a2a2a] rounded-2xl p-8 shadow-2xl">
@@ -120,7 +140,7 @@ export default function LoginPage() {
 
           <div className="mt-6 pt-6 border-t border-[#2a2a2a] text-center">
             <p className="text-[#a0a0a0]">
-              Don't have an account?{' '}
+              Don&apos;t have an account?{' '}
               <Link href="/auth/register" className="text-[#d4af37] font-semibold hover:underline">
                 Get Started
               </Link>
@@ -129,5 +149,19 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a] text-[#a0a0a0]">
+          Loading...
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

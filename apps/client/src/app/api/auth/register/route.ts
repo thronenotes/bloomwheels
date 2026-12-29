@@ -1,17 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@bloomwheels/database";
+import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
+import { prisma } from "@bloomwheels/database";
 import { signToken } from "@/lib/auth";
+import { sendVerificationEmail } from "@/lib/email";
+
+const JWT_SECRET = process.env.JWT_SECRET || "bloomwheels-secret-key";
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, password, firstName, lastName, phone, role = "CLIENT" } = await request.json();
+    const {
+      email,
+      password,
+      firstName,
+      lastName,
+      phone,
+      role = "CLIENT",
+    } = await request.json();
 
     if (!email || !password || !firstName || !lastName) {
       return NextResponse.json({ error: "All fields required" }, { status: 400 });
     }
 
-    const existing = await prisma.user.findUnique({ where: { email } });
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const normalizedRole = role === "PRO" ? "PRO" : "CLIENT";
+
+    const existing = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
     if (existing) {
       return NextResponse.json({ error: "Email already registered" }, { status: 409 });
     }
@@ -20,18 +36,17 @@ export async function POST(request: NextRequest) {
 
     const user = await prisma.user.create({
       data: {
-        email,
+        email: normalizedEmail,
         password: hashedPassword,
-        firstName,
-        lastName,
-        phone,
-        role,
-        status: role === "PRO" ? "PENDING" : "ACTIVE",
+        firstName: String(firstName).trim(),
+        lastName: String(lastName).trim(),
+        phone: phone ? String(phone).trim() : null,
+        role: normalizedRole,
+        status: normalizedRole === "PRO" ? "PENDING" : "ACTIVE",
       },
     });
 
-    // Create wallet for client
-    if (role === "CLIENT") {
+    if (normalizedRole === "CLIENT") {
       await prisma.wallet.create({
         data: {
           userId: user.id,
@@ -41,6 +56,21 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    const verifyToken = jwt.sign(
+      { purpose: "email_verify", userId: user.id, email: user.email },
+      JWT_SECRET,
+      { expiresIn: "24h" }
+    );
+
+    const baseUrl = process.env.NEXT_PUBLIC_CLIENT_URL || request.nextUrl.origin;
+    const verifyUrl = `${baseUrl}/api/auth/verify?token=${encodeURIComponent(verifyToken)}`;
+
+    const emailResult = await sendVerificationEmail({
+      to: user.email,
+      firstName: user.firstName,
+      verifyUrl,
+    });
+
     const token = signToken({
       userId: user.id,
       email: user.email,
@@ -48,6 +78,7 @@ export async function POST(request: NextRequest) {
     });
 
     const response = NextResponse.json({
+      verificationEmailSent: emailResult.sent,
       user: {
         id: user.id,
         email: user.email,
@@ -60,7 +91,7 @@ export async function POST(request: NextRequest) {
     response.cookies.set("token", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
+      sameSite: "lax",
       maxAge: 60 * 60 * 24 * 7,
       path: "/",
     });
@@ -68,7 +99,7 @@ export async function POST(request: NextRequest) {
     response.cookies.set("userRole", user.role, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
+      sameSite: "lax",
       maxAge: 60 * 60 * 24 * 7,
       path: "/",
     });
