@@ -10,6 +10,16 @@ const inter = Inter({ subsets: ["latin"] });
 export const metadata: Metadata = {
   title: "Bloomwheels - Luxury Vehicle Rentals",
   description: "Premium car, boat, and aircraft rentals. Managed by Bloomwheels.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: ["/icon.svg"],
+    apple: [{ url: "/apple-icon.svg", type: "image/svg+xml" }],
+  },
+  openGraph: {
+    title: "Bloomwheels - Luxury Vehicle Rentals",
+    description: "Premium car, boat, and aircraft rentals. Managed by Bloomwheels.",
+    images: [{ url: "/og-image.svg", width: 1200, height: 630 }],
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
