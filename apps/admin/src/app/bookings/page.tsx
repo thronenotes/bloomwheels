@@ -1,11 +1,10 @@
+// apps/admin/src/app/bookings/page.tsx
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import {
-  Calendar, Search, Filter, CheckCircle, XCircle, Clock,
-  Star, MapPin, DollarSign, Car, Anchor, Plane, Wind, AlertTriangle
-} from "lucide-react";
+import { Search, Car, Anchor, Plane, Wind } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const tabs = [
@@ -17,15 +16,12 @@ const tabs = [
 ];
 
 const categoryIcons: Record<string, any> = {
-  CAR: Car, BOAT: Anchor, YACHT: Anchor, AIRCRAFT: Plane, HELICOPTER: Wind,
+  CAR: Car,
+  BOAT: Anchor,
+  YACHT: Anchor,
+  AIRCRAFT: Plane,
+  HELICOPTER: Wind,
 };
-
-const mockBookings = [
-  { id: "BW-2024-0089", vehicle: "Rolls-Royce Phantom", category: "CAR", client: "James Wilson", pro: "Prestige Motors", startDate: "2024-07-20T09:00:00Z", endDate: "2024-07-25T18:00:00Z", amount: 8500, status: "ACTIVE", serviceType: "SELF_DRIVE", pickupLocation: "Downtown Dubai" },
-  { id: "BW-2024-0090", vehicle: "Lamborghini Huracán", category: "CAR", client: "Sarah Chen", pro: "Exotic Rentals", startDate: "2024-07-22T10:00:00Z", endDate: "2024-07-24T18:00:00Z", amount: 2850, status: "PENDING", serviceType: "SELF_DRIVE", pickupLocation: "Dubai Marina" },
-  { id: "BW-2024-0091", vehicle: "Ferretti 780", category: "YACHT", client: "Mohammed Al-Rashid", pro: "Ocean Elite", startDate: "2024-07-18T09:00:00Z", endDate: "2024-07-21T18:00:00Z", amount: 10500, status: "COMPLETED", serviceType: "WITH_CAPTAIN", pickupLocation: "Monaco Marina" },
-  { id: "BW-2024-0093", vehicle: "Bugatti Chiron", category: "CAR", client: "Alex Rivera", pro: "Exotic Rentals", startDate: "2024-07-19T09:00:00Z", endDate: "2024-07-19T21:00:00Z", amount: 3500, status: "ENGINE_KILLED", serviceType: "SELF_DRIVE", pickupLocation: "Monaco" },
-];
 
 const statusConfig: Record<string, { label: string; color: string; bgColor: string }> = {
   PENDING: { label: "Pending", color: "text-amber-400", bgColor: "bg-amber-500/10" },
@@ -37,15 +33,57 @@ const statusConfig: Record<string, { label: string; color: string; bgColor: stri
   OVERDUE: { label: "Overdue", color: "text-red-400", bgColor: "bg-red-500/10" },
 };
 
+interface AdminBooking {
+  id: string;
+  bookingNumber: string;
+  vehicle: string;
+  category: string;
+  client: string;
+  pro: string;
+  startDate: string;
+  endDate: string;
+  amount: number;
+  status: string;
+}
+
 export default function BookingsPage() {
+  const router = useRouter();
+  const [bookings, setBookings] = useState<AdminBooking[]>([]);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("all");
   const [search, setSearch] = useState("");
 
-  const filtered = activeTab === "all"
-    ? mockBookings
-    : activeTab === "issues"
-    ? mockBookings.filter(b => b.status === "ENGINE_KILLED" || b.status === "OVERDUE")
-    : mockBookings.filter(b => b.status.toLowerCase() === activeTab);
+  useEffect(() => {
+    fetch("/api/bookings", { credentials: "include" })
+      .then((res) => {
+        if (res.status === 401) {
+          router.replace("/auth/login");
+          return null;
+        }
+        return res.json();
+      })
+      .then((data) => {
+        if (data?.bookings) setBookings(data.bookings);
+      })
+      .finally(() => setLoading(false));
+  }, [router]);
+
+  const filtered = bookings.filter((b) => {
+    if (activeTab === "issues") {
+      if (b.status !== "ENGINE_KILLED" && b.status !== "OVERDUE" && b.status !== "DISPUTED") return false;
+    } else if (activeTab !== "all" && b.status.toLowerCase() !== activeTab) {
+      return false;
+    }
+    if (
+      search &&
+      !b.bookingNumber.toLowerCase().includes(search.toLowerCase()) &&
+      !b.vehicle.toLowerCase().includes(search.toLowerCase()) &&
+      !b.client.toLowerCase().includes(search.toLowerCase())
+    ) {
+      return false;
+    }
+    return true;
+  });
 
   return (
     <div className="space-y-6">
@@ -57,11 +95,11 @@ export default function BookingsPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
-          { label: "Total", value: "1,847", color: "text-white" },
-          { label: "Active", value: "156", color: "text-emerald-400" },
-          { label: "Pending", value: "43", color: "text-amber-400" },
-          { label: "Completed", value: "1,598", color: "text-green-400" },
-          { label: "Issues", value: "12", color: "text-red-400" },
+          { label: "Total", value: bookings.length.toString(), color: "text-white" },
+          { label: "Active", value: bookings.filter((b) => b.status === "ACTIVE").length.toString(), color: "text-emerald-400" },
+          { label: "Pending", value: bookings.filter((b) => b.status === "PENDING").length.toString(), color: "text-amber-400" },
+          { label: "Completed", value: bookings.filter((b) => b.status === "COMPLETED").length.toString(), color: "text-green-400" },
+          { label: "Issues", value: bookings.filter((b) => b.status === "OVERDUE" || b.status === "ENGINE_KILLED").length.toString(), color: "text-red-400" },
         ].map((stat, i) => (
           <motion.div
             key={stat.label}
@@ -122,32 +160,42 @@ export default function BookingsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2a2a2a]">
-              {filtered.map((booking) => {
-                const status = statusConfig[booking.status];
-                const CategoryIcon = categoryIcons[booking.category] || Car;
-                return (
-                  <tr key={booking.id} className="hover:bg-white/5 transition-colors">
-                    <td className="p-4 text-sm font-mono text-[#d4af37]">{booking.id}</td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-2">
-                        <CategoryIcon className="w-4 h-4 text-[#a0a0a0]" />
-                        <span className="text-sm text-white">{booking.vehicle}</span>
-                      </div>
-                    </td>
-                    <td className="p-4 text-sm text-white">{booking.client}</td>
-                    <td className="p-4 text-sm text-[#a0a0a0]">{booking.pro}</td>
-                    <td className="p-4 text-sm text-[#a0a0a0]">
-                      {new Date(booking.startDate).toLocaleDateString()} — {new Date(booking.endDate).toLocaleDateString()}
-                    </td>
-                    <td className="p-4 text-sm text-white font-medium">${booking.amount.toLocaleString()}</td>
-                    <td className="p-4">
-                      <span className={cn("px-2 py-1 text-xs font-medium rounded-full", status.bgColor, status.color)}>
-                        {status.label}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-sm text-[#666]">Loading bookings...</td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-sm text-[#666]">No bookings found.</td>
+                </tr>
+              ) : (
+                filtered.map((booking) => {
+                  const status = statusConfig[booking.status] || statusConfig.PENDING;
+                  const CategoryIcon = categoryIcons[booking.category] || Car;
+                  return (
+                    <tr key={booking.id} className="hover:bg-white/5 transition-colors">
+                      <td className="p-4 text-sm font-mono text-[#d4af37]">{booking.bookingNumber}</td>
+                      <td className="p-4">
+                        <div className="flex items-center gap-2">
+                          <CategoryIcon className="w-4 h-4 text-[#a0a0a0]" />
+                          <span className="text-sm text-white">{booking.vehicle}</span>
+                        </div>
+                      </td>
+                      <td className="p-4 text-sm text-white">{booking.client}</td>
+                      <td className="p-4 text-sm text-[#a0a0a0]">{booking.pro}</td>
+                      <td className="p-4 text-sm text-[#a0a0a0]">
+                        {new Date(booking.startDate).toLocaleDateString()} — {new Date(booking.endDate).toLocaleDateString()}
+                      </td>
+                      <td className="p-4 text-sm text-white font-medium">${booking.amount.toLocaleString()}</td>
+                      <td className="p-4">
+                        <span className={cn("px-2 py-1 text-xs font-medium rounded-full", status.bgColor, status.color)}>
+                          {status.label}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

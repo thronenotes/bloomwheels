@@ -1,32 +1,25 @@
+// apps/admin/src/app/transactions/page.tsx
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
-  DollarSign, ArrowDownLeft, ArrowUpRight, CreditCard, Shield,
-  TrendingDown, AlertCircle, Search, Filter, Download
+  ArrowDownLeft, ArrowUpRight, CreditCard, Shield,
+  TrendingDown, AlertCircle, Search, Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const tabs = [
   { value: "all", label: "All" },
-  { value: "deposits", label: "Deposits" },
   { value: "payments", label: "Payments" },
-  { value: "refunds", label: "Refunds" },
+  { value: "withdrawals", label: "Payouts" },
   { value: "fees", label: "Platform Fees" },
-];
-
-const mockTransactions = [
-  { id: "TXN-001", type: "DEPOSIT", amount: 5000, user: "James Wilson", description: "Wallet deposit via Stripe", status: "COMPLETED", createdAt: "2024-07-20T10:00:00Z" },
-  { id: "TXN-002", type: "BOOKING_PAYMENT", amount: -8500, user: "James Wilson", description: "Booking BW-2024-0089", status: "COMPLETED", createdAt: "2024-07-20T10:05:00Z" },
-  { id: "TXN-003", type: "PLATFORM_FEE", amount: 1275, user: "Prestige Motors", description: "Platform fee from BW-2024-0089", status: "COMPLETED", createdAt: "2024-07-20T10:05:00Z" },
-  { id: "TXN-004", type: "BOOKING_REFUND", amount: 5000, user: "James Wilson", description: "Security deposit refund", status: "COMPLETED", createdAt: "2024-07-22T09:00:00Z" },
-  { id: "TXN-005", type: "WITHDRAWAL", amount: -15000, user: "Prestige Motors", description: "Payout to bank account", status: "PENDING", createdAt: "2024-07-21T08:00:00Z" },
 ];
 
 const typeConfig: Record<string, { label: string; color: string; icon: any }> = {
   DEPOSIT: { label: "Deposit", color: "text-emerald-400", icon: ArrowDownLeft },
-  WITHDRAWAL: { label: "Withdrawal", color: "text-red-400", icon: ArrowUpRight },
+  WITHDRAWAL: { label: "Payout", color: "text-red-400", icon: ArrowUpRight },
   BOOKING_PAYMENT: { label: "Payment", color: "text-amber-400", icon: CreditCard },
   BOOKING_REFUND: { label: "Refund", color: "text-blue-400", icon: ArrowDownLeft },
   PLATFORM_FEE: { label: "Platform Fee", color: "text-purple-400", icon: TrendingDown },
@@ -34,13 +27,74 @@ const typeConfig: Record<string, { label: string; color: string; icon: any }> = 
   LATE_FEE: { label: "Late Fee", color: "text-red-400", icon: AlertCircle },
 };
 
+interface TransactionItem {
+  id: string;
+  type: string;
+  amount: number;
+  user: string;
+  description: string;
+  status: string;
+  createdAt: string;
+}
+
 export default function TransactionsPage() {
+  const router = useRouter();
+  const [transactions, setTransactions] = useState<TransactionItem[]>([]);
+  const [summary, setSummary] = useState({ totalVolume: 0, platformFees: 0, pendingPayouts: 0, totalCount: 0 });
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("all");
   const [search, setSearch] = useState("");
 
-  const filtered = activeTab === "all"
-    ? mockTransactions
-    : mockTransactions.filter(t => t.type.toLowerCase().includes(activeTab.slice(0, -1)));
+  useEffect(() => {
+    fetch("/api/transactions", { credentials: "include" })
+      .then((res) => {
+        if (res.status === 401) {
+          router.replace("/auth/login");
+          return null;
+        }
+        return res.json();
+      })
+      .then((data) => {
+        if (data?.transactions) {
+          setTransactions(data.transactions);
+          if (data.summary) setSummary(data.summary);
+        }
+      })
+      .finally(() => setLoading(false));
+  }, [router]);
+
+  const filtered = transactions.filter((t) => {
+    if (activeTab === "payments" && t.type !== "BOOKING_PAYMENT") return false;
+    if (activeTab === "withdrawals" && t.type !== "WITHDRAWAL") return false;
+    if (activeTab === "fees" && t.type !== "PLATFORM_FEE") return false;
+    if (
+      search &&
+      !t.id.toLowerCase().includes(search.toLowerCase()) &&
+      !t.user.toLowerCase().includes(search.toLowerCase()) &&
+      !t.description.toLowerCase().includes(search.toLowerCase())
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const exportCsv = () => {
+    const header = "id,type,user,description,amount,status,date\n";
+    const rows = filtered
+      .map((t) =>
+        [t.id, t.type, t.user, t.description, t.amount, t.status, t.createdAt]
+          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .join(",")
+      )
+      .join("\n");
+    const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "transactions.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="space-y-6">
@@ -49,7 +103,10 @@ export default function TransactionsPage() {
           <h1 className="text-3xl font-bold text-white mb-2">Transactions</h1>
           <p className="text-[#a0a0a0]">Monitor all financial transactions</p>
         </div>
-        <button className="flex items-center gap-2 px-4 py-2 border border-[#2a2a2a] text-[#a0a0a0] rounded-xl hover:bg-white/5 transition-colors">
+        <button
+          onClick={exportCsv}
+          className="flex items-center gap-2 px-4 py-2 border border-[#2a2a2a] text-[#a0a0a0] rounded-xl hover:bg-white/5 transition-colors"
+        >
           <Download className="w-4 h-4" /> Export
         </button>
       </div>
@@ -57,10 +114,10 @@ export default function TransactionsPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Total Volume", value: "$4.2M", color: "text-white" },
-          { label: "Deposits", value: "$2.1M", color: "text-emerald-400" },
-          { label: "Platform Fees", value: "$380K", color: "text-purple-400" },
-          { label: "Pending", value: "$45K", color: "text-amber-400" },
+          { label: "Total Volume", value: `$${summary.totalVolume.toLocaleString()}`, color: "text-white" },
+          { label: "Transactions", value: summary.totalCount.toString(), color: "text-emerald-400" },
+          { label: "Platform Fees", value: `$${summary.platformFees.toLocaleString()}`, color: "text-purple-400" },
+          { label: "Pending Payouts", value: `$${summary.pendingPayouts.toLocaleString()}`, color: "text-amber-400" },
         ].map((stat, i) => (
           <motion.div
             key={stat.label}
@@ -121,35 +178,45 @@ export default function TransactionsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2a2a2a]">
-              {filtered.map((tx) => {
-                const config = typeConfig[tx.type] || typeConfig.DEPOSIT;
-                const Icon = config.icon;
-                return (
-                  <tr key={tx.id} className="hover:bg-white/5 transition-colors">
-                    <td className="p-4 text-sm font-mono text-[#d4af37]">{tx.id}</td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-2">
-                        <Icon className={cn("w-4 h-4", config.color)} />
-                        <span className={cn("text-sm", config.color)}>{config.label}</span>
-                      </div>
-                    </td>
-                    <td className="p-4 text-sm text-white">{tx.user}</td>
-                    <td className="p-4 text-sm text-[#a0a0a0]">{tx.description}</td>
-                    <td className={cn("p-4 text-sm font-medium", tx.amount > 0 ? "text-emerald-400" : "text-amber-400")}>
-                      {tx.amount > 0 ? "+" : ""}${Math.abs(tx.amount).toLocaleString()}
-                    </td>
-                    <td className="p-4">
-                      <span className={cn(
-                        "px-2 py-1 text-xs font-medium rounded-full",
-                        tx.status === "COMPLETED" ? "bg-emerald-500/10 text-emerald-400" : "bg-amber-500/10 text-amber-400"
-                      )}>
-                        {tx.status}
-                      </span>
-                    </td>
-                    <td className="p-4 text-sm text-[#a0a0a0]">{new Date(tx.createdAt).toLocaleDateString()}</td>
-                  </tr>
-                );
-              })}
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-sm text-[#666]">Loading transactions...</td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-sm text-[#666]">No transactions found.</td>
+                </tr>
+              ) : (
+                filtered.map((tx) => {
+                  const config = typeConfig[tx.type] || typeConfig.DEPOSIT;
+                  const Icon = config.icon;
+                  return (
+                    <tr key={tx.id} className="hover:bg-white/5 transition-colors">
+                      <td className="p-4 text-sm font-mono text-[#d4af37]">{tx.id}</td>
+                      <td className="p-4">
+                        <div className="flex items-center gap-2">
+                          <Icon className={cn("w-4 h-4", config.color)} />
+                          <span className={cn("text-sm", config.color)}>{config.label}</span>
+                        </div>
+                      </td>
+                      <td className="p-4 text-sm text-white">{tx.user}</td>
+                      <td className="p-4 text-sm text-[#a0a0a0]">{tx.description}</td>
+                      <td className={cn("p-4 text-sm font-medium", tx.amount > 0 ? "text-emerald-400" : "text-amber-400")}>
+                        {tx.amount > 0 ? "+" : ""}${Math.abs(tx.amount).toLocaleString()}
+                      </td>
+                      <td className="p-4">
+                        <span className={cn(
+                          "px-2 py-1 text-xs font-medium rounded-full",
+                          tx.status === "COMPLETED" ? "bg-emerald-500/10 text-emerald-400" : "bg-amber-500/10 text-amber-400"
+                        )}>
+                          {tx.status}
+                        </span>
+                      </td>
+                      <td className="p-4 text-sm text-[#a0a0a0]">{new Date(tx.createdAt).toLocaleDateString()}</td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

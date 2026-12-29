@@ -1,48 +1,59 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import {
-  Users, Car, Calendar, DollarSign, TrendingUp, TrendingDown,
-  AlertTriangle, CheckCircle, Clock, Star
-} from "lucide-react";
+import { Users, Car, Calendar, DollarSign, Clock } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  BarChart, Bar, PieChart, Pie, Cell
+  PieChart, Pie, Cell,
 } from "recharts";
-import { cn } from "@/lib/utils";
 
-const stats = [
-  { label: "Total Users", value: "1,247", change: "+89", trend: "up", icon: Users },
-  { label: "Total Vehicles", value: "342", change: "+23", trend: "up", icon: Car },
-  { label: "Active Bookings", value: "156", change: "+12", trend: "up", icon: Calendar },
-  { label: "Total Revenue", value: "$2.4M", change: "+18.2%", trend: "up", icon: DollarSign },
-];
+interface DashboardResponse {
+  stats: {
+    totalUsers: number;
+    totalVehicles: number;
+    activeBookings: number;
+    totalRevenue: number;
+  };
+  userDistribution: { name: string; value: number }[];
+  recentActivity: { type: string; desc: string; time: string }[];
+}
 
-const revenueData = [
-  { month: "Jan", revenue: 180000, bookings: 45 },
-  { month: "Feb", revenue: 220000, bookings: 58 },
-  { month: "Mar", revenue: 280000, bookings: 72 },
-  { month: "Apr", revenue: 250000, bookings: 65 },
-  { month: "May", revenue: 350000, bookings: 89 },
-  { month: "Jun", revenue: 420000, bookings: 102 },
-];
-
-const userTypeData = [
-  { name: "Clients", value: 1047, color: "#d4af37" },
-  { name: "Pro Hosts", value: 156, color: "#3b82f6" },
-  { name: "Admins", value: 8, color: "#ef4444" },
-  { name: "Pending KYC", value: 36, color: "#f59e0b" },
-];
-
-const recentActivity = [
-  { type: "BOOKING", desc: "New booking: Rolls-Royce Phantom by James Wilson", time: "2 min ago", icon: Calendar, color: "emerald" },
-  { type: "USER", desc: "New Pro registration: Ocean Elite Yachts", time: "15 min ago", icon: Users, color: "blue" },
-  { type: "DISPUTE", desc: "Dispute opened: BW-2024-0084 - Engine kill triggered", time: "1 hour ago", icon: AlertTriangle, color: "red" },
-  { type: "KYC", desc: "KYC approved: Prestige Motors", time: "2 hours ago", icon: CheckCircle, color: "emerald" },
-  { type: "PAYMENT", desc: "Payout processed: $15,000 to Prestige Motors", time: "3 hours ago", icon: DollarSign, color: "gold" },
-];
+const PIE_COLORS = ["#d4af37", "#3b82f6", "#ef4444", "#f59e0b", "#10b981"];
 
 export default function AdminDashboard() {
+  const router = useRouter();
+  const [data, setData] = useState<DashboardResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/dashboard", { credentials: "include" })
+      .then((res) => {
+        if (res.status === 401) {
+          router.replace("/auth/login");
+          return null;
+        }
+        return res.json();
+      })
+      .then((json) => {
+        if (json?.stats) setData(json);
+      })
+      .finally(() => setLoading(false));
+  }, [router]);
+
+  const stats = [
+    { label: "Total Users", value: (data?.stats.totalUsers ?? 0).toLocaleString(), icon: Users },
+    { label: "Total Vehicles", value: (data?.stats.totalVehicles ?? 0).toLocaleString(), icon: Car },
+    { label: "Active Bookings", value: (data?.stats.activeBookings ?? 0).toLocaleString(), icon: Calendar },
+    { label: "Platform Revenue", value: `$${(data?.stats.totalRevenue ?? 0).toLocaleString()}`, icon: DollarSign },
+  ];
+
+  const userTypeData = (data?.userDistribution ?? []).map((item, idx) => ({
+    ...item,
+    color: PIE_COLORS[idx % PIE_COLORS.length],
+  }));
+
   return (
     <div className="space-y-8">
       <div>
@@ -66,15 +77,8 @@ export default function AdminDashboard() {
                 <div className="w-10 h-10 rounded-lg bg-[rgba(212,175,55,0.1)] flex items-center justify-center">
                   <Icon className="w-5 h-5 text-[#d4af37]" />
                 </div>
-                <span className={cn(
-                  "flex items-center gap-1 text-xs font-medium",
-                  stat.trend === "up" ? "text-emerald-400" : "text-red-400"
-                )}>
-                  {stat.trend === "up" ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                  {stat.change}
-                </span>
               </div>
-              <p className="text-2xl font-bold text-white">{stat.value}</p>
+              <p className="text-2xl font-bold text-white">{loading ? "—" : stat.value}</p>
               <p className="text-sm text-[#a0a0a0]">{stat.label}</p>
             </motion.div>
           );
@@ -86,71 +90,78 @@ export default function AdminDashboard() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
+          transition={{ delay: 0.2 }}
           className="lg:col-span-2 glass rounded-2xl p-6"
         >
           <h3 className="text-lg font-semibold text-white mb-6">Revenue Overview</h3>
-          <ResponsiveContainer width="100%" height={280}>
-            <AreaChart data={revenueData}>
-              <defs>
-                <linearGradient id="revenue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#d4af37" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#d4af37" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#2a2a2a" />
-              <XAxis dataKey="month" stroke="#666" fontSize={12} />
-              <YAxis stroke="#666" fontSize={12} tickFormatter={(v) => `$${v / 1000}k`} />
-              <Tooltip
-                contentStyle={{ background: "#1a1a1a", border: "1px solid #2a2a2a", borderRadius: "8px" }}
-                labelStyle={{ color: "#fff" }}
-                itemStyle={{ color: "#d4af37" }}
-                formatter={(value: number) => [`$${value.toLocaleString()}`, "Revenue"]}
-              />
-              <Area type="monotone" dataKey="revenue" stroke="#d4af37" fillOpacity={1} fill="url(#revenue)" />
-            </AreaChart>
-          </ResponsiveContainer>
+          <div className="h-[280px] flex items-center justify-center text-sm text-[#666]">
+            {loading ? (
+              "Loading chart..."
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={[
+                    { label: "Current", revenue: data?.stats.totalRevenue ?? 0 },
+                  ]}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#2a2a2a" />
+                  <XAxis dataKey="label" stroke="#666" fontSize={12} />
+                  <YAxis stroke="#666" fontSize={12} />
+                  <Tooltip
+                    contentStyle={{ background: "#1a1a1a", border: "1px solid #2a2a2a", borderRadius: "8px" }}
+                  />
+                  <Area type="monotone" dataKey="revenue" stroke="#d4af37" fill="#d4af37" fillOpacity={0.2} />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
+          </div>
         </motion.div>
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
+          transition={{ delay: 0.3 }}
           className="glass rounded-2xl p-6"
         >
           <h3 className="text-lg font-semibold text-white mb-6">User Distribution</h3>
-          <ResponsiveContainer width="100%" height={200}>
-            <PieChart>
-              <Pie
-                data={userTypeData}
-                cx="50%"
-                cy="50%"
-                innerRadius={50}
-                outerRadius={70}
-                paddingAngle={5}
-                dataKey="value"
-              >
-                {userTypeData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.color} />
+          {userTypeData.length === 0 ? (
+            <p className="text-sm text-[#666] py-12 text-center">No user records yet.</p>
+          ) : (
+            <>
+              <ResponsiveContainer width="100%" height={200}>
+                <PieChart>
+                  <Pie
+                    data={userTypeData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={50}
+                    outerRadius={70}
+                    paddingAngle={5}
+                    dataKey="value"
+                  >
+                    {userTypeData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{ background: "#1a1a1a", border: "1px solid #2a2a2a", borderRadius: "8px" }}
+                    itemStyle={{ color: "#fff" }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="space-y-2 mt-4">
+                {userTypeData.map((item) => (
+                  <div key={item.name} className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2">
+                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
+                      <span className="text-[#a0a0a0]">{item.name}</span>
+                    </div>
+                    <span className="text-white font-medium">{item.value}</span>
+                  </div>
                 ))}
-              </Pie>
-              <Tooltip
-                contentStyle={{ background: "#1a1a1a", border: "1px solid #2a2a2a", borderRadius: "8px" }}
-                itemStyle={{ color: "#fff" }}
-              />
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="space-y-2 mt-4">
-            {userTypeData.map((item) => (
-              <div key={item.name} className="flex items-center justify-between text-sm">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
-                  <span className="text-[#a0a0a0]">{item.name}</span>
-                </div>
-                <span className="text-white font-medium">{item.value}</span>
               </div>
-            ))}
-          </div>
+            </>
+          )}
         </motion.div>
       </div>
 
@@ -158,29 +169,27 @@ export default function AdminDashboard() {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.6 }}
+        transition={{ delay: 0.4 }}
         className="glass rounded-2xl p-6"
       >
         <h3 className="text-lg font-semibold text-white mb-6">Recent Activity</h3>
-        <div className="space-y-4">
-          {recentActivity.map((activity, i) => {
-            const Icon = activity.icon;
-            return (
+        {(data?.recentActivity ?? []).length === 0 ? (
+          <p className="text-sm text-[#666]">No audit log entries recorded yet.</p>
+        ) : (
+          <div className="space-y-4">
+            {data!.recentActivity.map((activity, i) => (
               <div key={i} className="flex items-center gap-4 p-3 bg-[#1a1a1a]/50 rounded-xl">
-                <div className={cn(
-                  "w-10 h-10 rounded-lg flex items-center justify-center",
-                  `bg-${activity.color}-500/10`
-                )}>
-                  <Icon className={cn("w-5 h-5", `text-${activity.color}-400`)} />
+                <div className="w-10 h-10 rounded-lg bg-[#d4af37]/10 flex items-center justify-center">
+                  <Clock className="w-5 h-5 text-[#d4af37]" />
                 </div>
                 <div className="flex-1">
                   <p className="text-sm text-white">{activity.desc}</p>
-                  <p className="text-xs text-[#666]">{activity.time}</p>
+                  <p className="text-xs text-[#666]">{new Date(activity.time).toLocaleString()}</p>
                 </div>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </motion.div>
     </div>
   );

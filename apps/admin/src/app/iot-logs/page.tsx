@@ -1,10 +1,12 @@
+// apps/admin/src/app/iot-logs/page.tsx
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
-  Key, Zap, Power, MapPin, Clock, AlertTriangle, CheckCircle,
-  Car, Anchor, Plane, Wind, Filter, Download
+  Zap, Power, MapPin, Clock, CheckCircle,
+  Car, Anchor, Plane, Wind, Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -15,51 +17,6 @@ const tabs = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
-const mockLogs = [
-  {
-    id: "iot-1",
-    vehicle: "Lamborghini Huracán",
-    category: "CAR",
-    deviceId: "IOT-002",
-    action: "ENGINE_KILL",
-    status: "EXECUTED",
-    bookingId: "BW-2024-0084",
-    executedBy: "Exotic Rentals",
-    executedAt: "2024-07-18T20:00:00Z",
-    reason: "Rental period expired",
-    location: "Dubai Marina, UAE",
-    countdownMinutes: 120,
-  },
-  {
-    id: "iot-2",
-    vehicle: "Rolls-Royce Phantom",
-    category: "CAR",
-    deviceId: "IOT-001",
-    action: "ENGINE_KILL",
-    status: "SCHEDULED",
-    bookingId: "BW-2024-0089",
-    executedBy: "System",
-    scheduledAt: "2024-07-25T20:00:00Z",
-    reason: "Rental period expires",
-    location: "Downtown Dubai, UAE",
-    countdownMinutes: 120,
-  },
-  {
-    id: "iot-3",
-    vehicle: "Ferretti 780",
-    category: "YACHT",
-    deviceId: "IOT-003",
-    action: "ENGINE_KILL",
-    status: "CANCELLED",
-    bookingId: "BW-2024-0076",
-    executedBy: "Ocean Elite",
-    cancelledAt: "2024-07-19T10:00:00Z",
-    reason: "Client extended rental",
-    location: "Monaco Marina",
-    countdownMinutes: 0,
-  },
-];
-
 const statusConfig: Record<string, { label: string; color: string; bgColor: string; icon: any }> = {
   SCHEDULED: { label: "Scheduled", color: "text-amber-400", bgColor: "bg-amber-500/10", icon: Clock },
   EXECUTED: { label: "Executed", color: "text-red-400", bgColor: "bg-red-500/10", icon: Power },
@@ -67,15 +24,68 @@ const statusConfig: Record<string, { label: string; color: string; bgColor: stri
 };
 
 const categoryIcons: Record<string, any> = {
-  CAR: Car, BOAT: Anchor, YACHT: Anchor, AIRCRAFT: Plane, HELICOPTER: Wind,
+  CAR: Car,
+  BOAT: Anchor,
+  YACHT: Anchor,
+  AIRCRAFT: Plane,
+  HELICOPTER: Wind,
 };
 
+interface IoTLogItem {
+  id: string;
+  vehicle: string;
+  category: string;
+  deviceId: string;
+  action: string;
+  status: string;
+  bookingId: string;
+  executedBy: string;
+  timestamp: string;
+  reason: string;
+  location: string;
+}
+
 export default function IoTLogsPage() {
+  const router = useRouter();
+  const [logs, setLogs] = useState<IoTLogItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("all");
 
-  const filtered = activeTab === "all"
-    ? mockLogs
-    : mockLogs.filter(l => l.status.toLowerCase() === activeTab);
+  useEffect(() => {
+    fetch("/api/iot-logs", { credentials: "include" })
+      .then((res) => {
+        if (res.status === 401) {
+          router.replace("/auth/login");
+          return null;
+        }
+        return res.json();
+      })
+      .then((data) => {
+        if (data?.logs) setLogs(data.logs);
+      })
+      .finally(() => setLoading(false));
+  }, [router]);
+
+  const filtered =
+    activeTab === "all" ? logs : logs.filter((l) => l.status.toLowerCase() === activeTab);
+
+  const exportCsv = () => {
+    const header = "id,vehicle,deviceId,action,status,bookingId,executedBy,timestamp,location\n";
+    const rows = filtered
+      .map((l) =>
+        [l.id, l.vehicle, l.deviceId, l.action, l.status, l.bookingId, l.executedBy, l.timestamp, l.location]
+          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .join(",")
+      )
+      .join("\n");
+    const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "iot-logs.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="space-y-6">
@@ -84,7 +94,10 @@ export default function IoTLogsPage() {
           <h1 className="text-3xl font-bold text-white mb-2">IoT Logs</h1>
           <p className="text-[#a0a0a0]">Track all engine kill and remote control events</p>
         </div>
-        <button className="flex items-center gap-2 px-4 py-2 border border-[#2a2a2a] text-[#a0a0a0] rounded-xl hover:bg-white/5 transition-colors">
+        <button
+          onClick={exportCsv}
+          className="flex items-center gap-2 px-4 py-2 border border-[#2a2a2a] text-[#a0a0a0] rounded-xl hover:bg-white/5 transition-colors"
+        >
           <Download className="w-4 h-4" /> Export Logs
         </button>
       </div>
@@ -92,10 +105,10 @@ export default function IoTLogsPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Total Events", value: "234", color: "text-white" },
-          { label: "Executed", value: "198", color: "text-red-400" },
-          { label: "Scheduled", value: "28", color: "text-amber-400" },
-          { label: "Cancelled", value: "8", color: "text-blue-400" },
+          { label: "Total Events", value: logs.length.toString(), color: "text-white" },
+          { label: "Executed", value: logs.filter((l) => l.status === "EXECUTED").length.toString(), color: "text-red-400" },
+          { label: "Scheduled", value: logs.filter((l) => l.status === "SCHEDULED").length.toString(), color: "text-amber-400" },
+          { label: "Cancelled", value: logs.filter((l) => l.status === "CANCELLED").length.toString(), color: "text-blue-400" },
         ].map((stat, i) => (
           <motion.div
             key={stat.label}
@@ -145,40 +158,50 @@ export default function IoTLogsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2a2a2a]">
-              {filtered.map((log) => {
-                const status = statusConfig[log.status];
-                const StatusIcon = status.icon;
-                const CategoryIcon = categoryIcons[log.category] || Car;
-                return (
-                  <tr key={log.id} className="hover:bg-white/5 transition-colors">
-                    <td className="p-4 text-sm font-mono text-[#d4af37]">{log.id}</td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-2">
-                        <CategoryIcon className="w-4 h-4 text-[#a0a0a0]" />
-                        <span className="text-sm text-white">{log.vehicle}</span>
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <span className="text-sm text-white flex items-center gap-1">
-                        <Zap className="w-3 h-3 text-red-400" /> {log.action.replace("_", " ")}
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      <span className={cn("px-2 py-1 text-xs font-medium rounded-full flex items-center gap-1", status.bgColor, status.color)}>
-                        <StatusIcon className="w-3 h-3" /> {status.label}
-                      </span>
-                    </td>
-                    <td className="p-4 text-sm font-mono text-[#a0a0a0]">{log.bookingId}</td>
-                    <td className="p-4 text-sm text-[#a0a0a0]">{log.executedBy}</td>
-                    <td className="p-4 text-sm text-[#a0a0a0]">
-                      {log.executedAt ? new Date(log.executedAt).toLocaleString() : new Date(log.scheduledAt!).toLocaleString()}
-                    </td>
-                    <td className="p-4 text-sm text-[#a0a0a0]">
-                      <span className="flex items-center gap-1"><MapPin className="w-3 h-3" /> {log.location}</span>
-                    </td>
-                  </tr>
-                );
-              })}
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="p-8 text-center text-sm text-[#666]">Loading IoT logs...</td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-8 text-center text-sm text-[#666]">No IoT control events found.</td>
+                </tr>
+              ) : (
+                filtered.map((log) => {
+                  const status = statusConfig[log.status] || statusConfig.SCHEDULED;
+                  const StatusIcon = status.icon;
+                  const CategoryIcon = categoryIcons[log.category] || Car;
+                  return (
+                    <tr key={log.id} className="hover:bg-white/5 transition-colors">
+                      <td className="p-4 text-sm font-mono text-[#d4af37]">{log.id.slice(0, 8)}</td>
+                      <td className="p-4">
+                        <div className="flex items-center gap-2">
+                          <CategoryIcon className="w-4 h-4 text-[#a0a0a0]" />
+                          <span className="text-sm text-white">{log.vehicle}</span>
+                        </div>
+                      </td>
+                      <td className="p-4">
+                        <span className="text-sm text-white flex items-center gap-1">
+                          <Zap className="w-3 h-3 text-red-400" /> {log.action.replace("_", " ")}
+                        </span>
+                      </td>
+                      <td className="p-4">
+                        <span className={cn("px-2 py-1 text-xs font-medium rounded-full inline-flex items-center gap-1", status.bgColor, status.color)}>
+                          <StatusIcon className="w-3 h-3" /> {status.label}
+                        </span>
+                      </td>
+                      <td className="p-4 text-sm font-mono text-[#a0a0a0]">{log.bookingId}</td>
+                      <td className="p-4 text-sm text-[#a0a0a0]">{log.executedBy}</td>
+                      <td className="p-4 text-sm text-[#a0a0a0]">
+                        {new Date(log.timestamp).toLocaleString()}
+                      </td>
+                      <td className="p-4 text-sm text-[#a0a0a0]">
+                        <span className="flex items-center gap-1"><MapPin className="w-3 h-3" /> {log.location}</span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

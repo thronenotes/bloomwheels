@@ -24,14 +24,17 @@ export default function AdminLoginPage() {
       const res = await fetch('/api/auth/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          email: formData.email.trim(),
+          password: formData.password,
+        }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Login failed');
+      if (!res.ok) throw new Error(data.error || data.message || 'Login failed');
       toast.success('Admin access granted');
-      window.location.href = '/admin/dashboard';
+      window.location.href = '/dashboard';
     } catch (err: any) {
-      toast.error(err.message);
+      toast.error(err.message || 'Authentication failed');
     } finally {
       setIsLoading(false);
     }
@@ -58,7 +61,7 @@ export default function AdminLoginPage() {
                 type="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="admin@bloomwheelz.com"
+                placeholder="admin@bloomwheels.com"
                 className={`w-full px-4 py-3 bg-[#1a1a1a] border rounded-xl text-white placeholder-[#555] outline-none transition-colors ${
                   errors.email ? 'border-red-500' : 'border-[#2a2a2a] focus:border-red-400'
                 }`}
