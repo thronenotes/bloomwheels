@@ -9,6 +9,9 @@ export default function ProLoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  const clientUrl =
+    process.env.NEXT_PUBLIC_CLIENT_URL || 'https://bloomwheels.com';
+
   const validate = () => {
     const newErrors: Record<string, string> = {};
     if (!formData.email) newErrors.email = 'Email is required';
@@ -25,14 +28,23 @@ export default function ProLoginPage() {
       const res = await fetch('/api/auth/pro/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          email: formData.email.trim(),
+          password: formData.password,
+        }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Login failed');
-      toast.success('Welcome back, host!');
+      if (!res.ok) throw new Error(data.error || data.message || 'Login failed');
+
+      if (data.user?.status === 'PENDING') {
+        toast('Your Pro Host account is pending admin approval.', { icon: '⏳' });
+      } else {
+        toast.success('Welcome back, host!');
+      }
+
       window.location.href = '/dashboard';
     } catch (err: any) {
-      toast.error(err.message);
+      toast.error(err.message || 'Something went wrong');
     } finally {
       setIsLoading(false);
     }
@@ -59,7 +71,7 @@ export default function ProLoginPage() {
                 type="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="host@bloomwheelz.com"
+                placeholder="host@bloomwheels.com"
                 className={`w-full px-4 py-3 bg-[#1a1a1a] border rounded-xl text-white placeholder-[#555] outline-none transition-colors ${
                   errors.email ? 'border-red-500' : 'border-[#2a2a2a] focus:border-[#d4af37]'
                 }`}
@@ -96,9 +108,12 @@ export default function ProLoginPage() {
             </Link>
             <p className="text-[#a0a0a0] text-sm">
               Not a host yet?{' '}
-              <Link href="/auth/register" className="text-[#d4af37] font-semibold hover:underline">
+              <a
+                href={`${clientUrl}/auth/register?role=PRO`}
+                className="text-[#d4af37] font-semibold hover:underline"
+              >
                 Apply to become a host
-              </Link>
+              </a>
             </p>
           </div>
         </div>

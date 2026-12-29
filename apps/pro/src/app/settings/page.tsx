@@ -1,15 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
+import { toast } from "react-hot-toast";
 import {
-  Settings, User, Mail, Phone, MapPin, Camera,
-  Bell, Shield, CreditCard, Save, Key
+  User, Mail, Phone, MapPin, Camera,
+  Bell, Shield, CreditCard, Save, Key,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+interface ProUser {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  status: string;
+  emailVerified: boolean;
+  createdAt: string;
+}
+
 export default function ProSettingsPage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState("profile");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [user, setUser] = useState<ProUser | null>(null);
+  const [form, setForm] = useState({ firstName: "", lastName: "", phone: "" });
 
   const tabs = [
     { id: "profile", label: "Profile", icon: User },
@@ -18,6 +36,56 @@ export default function ProSettingsPage() {
     { id: "notifications", label: "Notifications", icon: Bell },
     { id: "security", label: "Security", icon: Key },
   ];
+
+  useEffect(() => {
+    fetch("/api/settings", { credentials: "include" })
+      .then((res) => {
+        if (res.status === 401) {
+          router.replace("/auth/login");
+          return null;
+        }
+        return res.json();
+      })
+      .then((data) => {
+        if (data?.user) {
+          setUser(data.user);
+          setForm({
+            firstName: data.user.firstName || "",
+            lastName: data.user.lastName || "",
+            phone: data.user.phone || "",
+          });
+        }
+      })
+      .catch(() => toast.error("Failed to load settings"))
+      .finally(() => setLoading(false));
+  }, [router]);
+
+  const handleSaveProfile = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save");
+      setUser(data.user);
+      toast.success("Profile updated!");
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="glass rounded-2xl p-12 text-center text-[#a0a0a0]">
+        Loading settings...
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -56,17 +124,28 @@ export default function ProSettingsPage() {
               <div className="flex items-center gap-6 mb-6">
                 <div className="relative">
                   <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#d4af37] to-[#b8941f] flex items-center justify-center text-[#0a0a0a] text-2xl font-bold">
-                    P
+                    {user?.firstName?.[0]?.toUpperCase() || "P"}
                   </div>
                   <button className="absolute bottom-0 right-0 w-8 h-8 bg-[#1a1a1a] border border-[#2a2a2a] rounded-full flex items-center justify-center hover:bg-[#2a2a2a]">
                     <Camera className="w-4 h-4 text-[#a0a0a0]" />
                   </button>
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white">Prestige Motors</h3>
-                  <p className="text-sm text-[#a0a0a0]">Pro Host since Nov 2023</p>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-500/10 text-emerald-400 text-xs rounded-full mt-1">
-                    <Shield className="w-3 h-3" /> Verified
+                  <h3 className="text-lg font-bold text-white">
+                    {user ? `${user.firstName} ${user.lastName}` : "Pro Host"}
+                  </h3>
+                  <p className="text-sm text-[#a0a0a0]">
+                    Pro Host since {user ? new Date(user.createdAt).toLocaleDateString() : "—"}
+                  </p>
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full mt-1",
+                      user?.status === "ACTIVE"
+                        ? "bg-emerald-500/10 text-emerald-400"
+                        : "bg-amber-500/10 text-amber-400"
+                    )}
+                  >
+                    <Shield className="w-3 h-3" /> {user?.status || "PENDING"}
                   </span>
                 </div>
               </div>
@@ -74,31 +153,55 @@ export default function ProSettingsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm text-[#a0a0a0] mb-2">First Name</label>
-                  <input type="text" defaultValue="Prestige" className="w-full px-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white focus:outline-none focus:border-[#d4af37]/50" />
+                  <input
+                    type="text"
+                    value={form.firstName}
+                    onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+                    className="w-full px-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white focus:outline-none focus:border-[#d4af37]/50"
+                  />
                 </div>
                 <div>
                   <label className="block text-sm text-[#a0a0a0] mb-2">Last Name</label>
-                  <input type="text" defaultValue="Motors" className="w-full px-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white focus:outline-none focus:border-[#d4af37]/50" />
+                  <input
+                    type="text"
+                    value={form.lastName}
+                    onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+                    className="w-full px-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white focus:outline-none focus:border-[#d4af37]/50"
+                  />
                 </div>
                 <div>
                   <label className="block text-sm text-[#a0a0a0] mb-2">Email</label>
                   <div className="relative">
                     <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#666]" />
-                    <input type="email" defaultValue="prestige@example.com" className="w-full pl-10 pr-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white focus:outline-none focus:border-[#d4af37]/50" />
+                    <input
+                      type="email"
+                      value={user?.email || ""}
+                      disabled
+                      className="w-full pl-10 pr-4 py-3 bg-[#1a1a1a]/60 border border-[#2a2a2a] rounded-xl text-[#a0a0a0] cursor-not-allowed"
+                    />
                   </div>
                 </div>
                 <div>
                   <label className="block text-sm text-[#a0a0a0] mb-2">Phone</label>
                   <div className="relative">
                     <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#666]" />
-                    <input type="tel" defaultValue="+971-50-123-4567" className="w-full pl-10 pr-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white focus:outline-none focus:border-[#d4af37]/50" />
+                    <input
+                      type="tel"
+                      value={form.phone}
+                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                      className="w-full pl-10 pr-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white focus:outline-none focus:border-[#d4af37]/50"
+                    />
                   </div>
                 </div>
               </div>
 
               <div className="flex justify-end">
-                <button className="flex items-center gap-2 px-6 py-3 bg-[#d4af37] text-[#0a0a0a] font-bold rounded-xl hover:bg-[#f4e4ba] transition-colors">
-                  <Save className="w-4 h-4" /> Save Changes
+                <button
+                  onClick={handleSaveProfile}
+                  disabled={saving}
+                  className="flex items-center gap-2 px-6 py-3 bg-[#d4af37] text-[#0a0a0a] font-bold rounded-xl hover:bg-[#f4e4ba] transition-colors disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4" /> {saving ? "Saving..." : "Save Changes"}
                 </button>
               </div>
             </motion.div>
@@ -107,177 +210,53 @@ export default function ProSettingsPage() {
           {activeTab === "business" && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass rounded-2xl p-6 space-y-6">
               <h3 className="text-lg font-semibold text-white">Business Information</h3>
-              
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm text-[#a0a0a0] mb-2">Business Name</label>
-                  <input type="text" defaultValue="Prestige Motors LLC" className="w-full px-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white focus:outline-none focus:border-[#d4af37]/50" />
-                </div>
-                <div>
-                  <label className="block text-sm text-[#a0a0a0] mb-2">Business Registration Number</label>
-                  <input type="text" defaultValue="TRN-123456789" className="w-full px-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white focus:outline-none focus:border-[#d4af37]/50" />
-                </div>
-                <div>
-                  <label className="block text-sm text-[#a0a0a0] mb-2">Business Address</label>
-                  <div className="relative">
-                    <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#666]" />
-                    <input type="text" defaultValue="Downtown Dubai, UAE" className="w-full pl-10 pr-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white focus:outline-none focus:border-[#d4af37]/50" />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-sm text-[#a0a0a0] mb-2">Tax ID / VAT Number</label>
-                  <input type="text" defaultValue="VAT-987654321" className="w-full px-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white focus:outline-none focus:border-[#d4af37]/50" />
-                </div>
-              </div>
-
-              <div className="p-4 bg-emerald-500/5 border border-emerald-500/20 rounded-xl">
-                <p className="text-sm text-emerald-400 flex items-center gap-1">
-                  <Shield className="w-4 h-4" /> KYC Verified on Nov 18, 2023
-                </p>
-              </div>
-
-              <div className="flex justify-end">
-                <button className="flex items-center gap-2 px-6 py-3 bg-[#d4af37] text-[#0a0a0a] font-bold rounded-xl hover:bg-[#f4e4ba] transition-colors">
-                  <Save className="w-4 h-4" /> Save Changes
-                </button>
+              <p className="text-sm text-[#a0a0a0]">
+                Business KYC details can be submitted once KYC document uploads are enabled.
+              </p>
+              <div className="p-4 bg-[#1a1a1a] rounded-xl flex items-center gap-2 text-sm text-[#a0a0a0]">
+                <MapPin className="w-4 h-4 text-[#d4af37]" />
+                Account Status: <span className="text-white font-medium">{user?.status || "PENDING"}</span>
               </div>
             </motion.div>
           )}
 
           {activeTab === "payments" && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass rounded-2xl p-6 space-y-6">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass rounded-2xl p-6 space-y-4">
               <h3 className="text-lg font-semibold text-white">Payout Settings</h3>
-              
-              <div className="space-y-4">
-                <div className="p-4 bg-[#1a1a1a] rounded-xl">
-                  <div className="flex items-center justify-between mb-4">
-                    <div>
-                      <p className="text-sm font-medium text-white">Bank Transfer</p>
-                      <p className="text-xs text-[#666]">Primary payout method</p>
-                    </div>
-                    <span className="px-2 py-1 text-xs font-medium bg-emerald-500/10 text-emerald-400 rounded-full">Active</span>
-                  </div>
-                  <p className="text-sm text-[#a0a0a0]">**** **** **** 4521</p>
-                  <p className="text-xs text-[#666] mt-1">Emirates NBD · Dubai, UAE</p>
-                </div>
-
-                <div className="p-4 bg-[#1a1a1a] rounded-xl opacity-50">
-                  <div className="flex items-center justify-between mb-2">
-                    <div>
-                      <p className="text-sm font-medium text-white">PayPal</p>
-                      <p className="text-xs text-[#666]">Secondary method</p>
-                    </div>
-                    <span className="px-2 py-1 text-xs font-medium bg-[#2a2a2a] text-[#666] rounded-full">Not Connected</span>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm text-[#a0a0a0] mb-2">Minimum Auto-Payout</label>
-                  <input type="number" defaultValue="5000" className="w-full px-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white focus:outline-none focus:border-[#d4af37]/50" />
-                  <p className="text-xs text-[#666] mt-1">Automatic payout when balance reaches this amount</p>
-                </div>
-
-                <div>
-                  <label className="block text-sm text-[#a0a0a0] mb-2">Payout Schedule</label>
-                  <select className="w-full px-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white focus:outline-none focus:border-[#d4af37]/50">
-                    <option>Weekly (Every Monday)</option>
-                    <option>Bi-weekly</option>
-                    <option>Monthly</option>
-                    <option>Manual Only</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex justify-end">
-                <button className="flex items-center gap-2 px-6 py-3 bg-[#d4af37] text-[#0a0a0a] font-bold rounded-xl hover:bg-[#f4e4ba] transition-colors">
-                  <Save className="w-4 h-4" /> Save Changes
-                </button>
-              </div>
+              <p className="text-sm text-[#a0a0a0]">
+                Connect your payout bank account to receive automatic transfers after completed rentals.
+              </p>
             </motion.div>
           )}
 
           {activeTab === "notifications" && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass rounded-2xl p-6 space-y-6">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass rounded-2xl p-6 space-y-4">
               <h3 className="text-lg font-semibold text-white">Notification Preferences</h3>
-              
-              <div className="space-y-4">
-                {[
-                  { label: "New Booking Requests", desc: "Get notified when a client requests a booking" },
-                  { label: "Booking Confirmations", desc: "Receive confirmation when a booking is paid" },
-                  { label: "Extension Requests", desc: "Alert when client wants to extend rental" },
-                  { label: "Dispute Alerts", desc: "Immediate notification when a dispute is opened" },
-                  { label: "Payout Notifications", desc: "Get notified when payouts are processed" },
-                  { label: "Marketing Updates", desc: "Receive tips and platform updates" },
-                ].map((item) => (
-                  <div key={item.label} className="flex items-center justify-between p-4 bg-[#1a1a1a] rounded-xl">
-                    <div>
-                      <p className="text-sm font-medium text-white">{item.label}</p>
-                      <p className="text-xs text-[#666]">{item.desc}</p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" className="sr-only peer" defaultChecked />
-                      <div className="w-11 h-6 bg-[#2a2a2a] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#d4af37]"></div>
-                    </label>
+              {[
+                { label: "New Booking Requests", desc: "Get notified when a client requests a booking" },
+                { label: "Booking Confirmations", desc: "Receive confirmation when a booking is paid" },
+                { label: "Payout Notifications", desc: "Get notified when payouts are processed" },
+              ].map((item) => (
+                <div key={item.label} className="flex items-center justify-between p-4 bg-[#1a1a1a] rounded-xl">
+                  <div>
+                    <p className="text-sm font-medium text-white">{item.label}</p>
+                    <p className="text-xs text-[#666]">{item.desc}</p>
                   </div>
-                ))}
-              </div>
-
-              <div className="flex justify-end">
-                <button className="flex items-center gap-2 px-6 py-3 bg-[#d4af37] text-[#0a0a0a] font-bold rounded-xl hover:bg-[#f4e4ba] transition-colors">
-                  <Save className="w-4 h-4" /> Save Changes
-                </button>
-              </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" className="sr-only peer" defaultChecked />
+                    <div className="w-11 h-6 bg-[#2a2a2a] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#d4af37]" />
+                  </label>
+                </div>
+              ))}
             </motion.div>
           )}
 
           {activeTab === "security" && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass rounded-2xl p-6 space-y-6">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass rounded-2xl p-6 space-y-4">
               <h3 className="text-lg font-semibold text-white">Security Settings</h3>
-              
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm text-[#a0a0a0] mb-2">Current Password</label>
-                  <input type="password" placeholder="Enter current password" className="w-full px-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white placeholder-[#666] focus:outline-none focus:border-[#d4af37]/50" />
-                </div>
-                <div>
-                  <label className="block text-sm text-[#a0a0a0] mb-2">New Password</label>
-                  <input type="password" placeholder="Enter new password" className="w-full px-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white placeholder-[#666] focus:outline-none focus:border-[#d4af37]/50" />
-                </div>
-                <div>
-                  <label className="block text-sm text-[#a0a0a0] mb-2">Confirm New Password</label>
-                  <input type="password" placeholder="Confirm new password" className="w-full px-4 py-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white placeholder-[#666] focus:outline-none focus:border-[#d4af37]/50" />
-                </div>
-
-                <div className="p-4 bg-[#1a1a1a] rounded-xl">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-white">Two-Factor Authentication</p>
-                      <p className="text-xs text-[#666]">Add an extra layer of security</p>
-                    </div>
-                    <button className="px-4 py-2 bg-[#d4af37] text-[#0a0a0a] text-sm font-medium rounded-lg hover:bg-[#f4e4ba]">
-                      Enable
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-4 bg-[#1a1a1a] rounded-xl">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-white">Login History</p>
-                      <p className="text-xs text-[#666]">View recent login activity</p>
-                    </div>
-                    <button className="px-4 py-2 border border-[#2a2a2a] text-[#a0a0a0] text-sm rounded-lg hover:bg-white/5">
-                      View
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-end">
-                <button className="flex items-center gap-2 px-6 py-3 bg-[#d4af37] text-[#0a0a0a] font-bold rounded-xl hover:bg-[#f4e4ba] transition-colors">
-                  <Save className="w-4 h-4" /> Update Password
-                </button>
-              </div>
+              <p className="text-sm text-[#a0a0a0]">
+                Password updates and 2FA will be available in the next release.
+              </p>
             </motion.div>
           )}
         </div>
